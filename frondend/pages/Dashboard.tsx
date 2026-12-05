@@ -471,7 +471,7 @@ const Dashboard: React.FC = () => {
       const reader = new FileReader();
       reader.onloadend = () => setFotoPreview(reader.result as string); 
       reader.readAsDataURL(file);
-    }
+    }/*  */
   };
 
   const handleProfileSubmit = async (e: React.FormEvent) => {

@@ -31,10 +31,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const processUser = (userData: User): User => {
     let fotoUrl = userData.foto;
     
-    let fotoTs = localStorage.getItem('foto_timestamp');
+    let fotoTs = sessionStorage.getItem('foto_timestamp');
     if (!fotoTs) {
         fotoTs = Date.now().toString();
-        localStorage.setItem('foto_timestamp', fotoTs);
+        sessionStorage.setItem('foto_timestamp', fotoTs);
     }
 
     if (fotoUrl) {
@@ -91,7 +91,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   useEffect(() => {
     const checkAuth = async () => {
+      // Check if this is a fresh session (not from browser back/forward cache)
+      const sessionActive = sessionStorage.getItem('session_active');
       const token = localStorage.getItem('auth_token');
+      
+      // If session is not active, clear everything
+      if (!sessionActive) {
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('current_user_id');
+        sessionStorage.clear();
+        setUser(null);
+        setIsLoading(false);
+        return;
+      }
+      
       if (token) {
         try {
           const response = await fetch(`${API_URL}/user`, {
@@ -104,22 +117,42 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           if (response.ok) {
             const userData = await response.json();
             setUser(processUser(userData));
-            localStorage.setItem('current_user_id', userData.id.toString());
+            sessionStorage.setItem('current_user_id', userData.id.toString());
           } else {
             localStorage.removeItem('auth_token');
             localStorage.removeItem('current_user_id');
+            sessionStorage.clear();
             setUser(null);
           }
         } catch (err) {
           console.error('Auth check failed', err);
           localStorage.removeItem('auth_token');
           localStorage.removeItem('current_user_id');
+          sessionStorage.clear();
         }
       }
       setIsLoading(false);
     };
 
     checkAuth();
+    
+    // Detect if page is loaded from back/forward cache (bfcache)
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        // Page restored from bfcache, force logout
+        sessionStorage.removeItem('session_active');
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('current_user_id');
+        setUser(null);
+        window.location.href = '#/login';
+      }
+    };
+    
+    window.addEventListener('pageshow', handlePageShow);
+    
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -139,6 +172,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const data: AuthResponse = await response.json();
       localStorage.setItem('auth_token', data.access_token);
       localStorage.setItem('current_user_id', data.user.id.toString());
+      
+      // Set session active flag
+      sessionStorage.setItem('session_active', 'true');
+      sessionStorage.setItem('current_user_id', data.user.id.toString());
+      
       setUser(processUser(data.user));
     } catch (err: any) {
       handleNetworkError(err, 'Login');
@@ -164,6 +202,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const data: AuthResponse = await response.json();
       localStorage.setItem('auth_token', data.access_token);
       localStorage.setItem('current_user_id', data.user.id.toString());
+      
+      // Set session active flag
+      sessionStorage.setItem('session_active', 'true');
+      sessionStorage.setItem('current_user_id', data.user.id.toString());
+      
       setUser(processUser(data.user));
     } catch (err: any) {
       handleNetworkError(err, 'Register');
@@ -193,7 +236,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         const newTimestamp = Date.now().toString();
-        localStorage.setItem('foto_timestamp', newTimestamp); 
+        sessionStorage.setItem('foto_timestamp', newTimestamp); 
 
         const userResponse = await fetch(`${API_URL}/user`, {
             headers: {
@@ -256,11 +299,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } catch (err) {
       console.error('Logout error', err);
     } finally {
+      // Clear all auth-related data
       localStorage.removeItem('auth_token');
-      localStorage.removeItem('current_user_id'); 
-      localStorage.removeItem('foto_timestamp');
+      localStorage.removeItem('current_user_id');
+      sessionStorage.clear(); // Clear all sessionStorage
       setUser(null);
       setIsLoading(false);
+      
+      // Clear browser history to prevent going back
+      window.history.replaceState(null, '', '/');
+      
+      // Prevent browser caching after logout
+      if (window.performance && window.performance.navigation.type === window.performance.navigation.TYPE_BACK_FORWARD) {
+        window.location.reload();
+      }
     }
   };
 

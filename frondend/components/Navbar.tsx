@@ -10,10 +10,13 @@ const Navbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/');
+  const handleLogout = async () => {
+    await logout();
     setIsOpen(false);
+    // Replace history and redirect to home
+    navigate('/', { replace: true });
+    // Force reload to clear any cached state
+    window.location.href = '#/';
   };
 
   const navLinks = [

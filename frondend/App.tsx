@@ -2,6 +2,7 @@
 import React from 'react';
 import { HashRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
+import ProtectedRoute from './components/ProtectedRoute';
 import Home from './pages/Home';
 import About from './pages/About';
 import Services from './pages/Services';
@@ -17,7 +18,11 @@ const App: React.FC = () => {
       <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/learn/:courseId" element={<LearningRoom />} />
+          <Route path="/learn/:courseId" element={
+            <ProtectedRoute>
+              <LearningRoom />
+            </ProtectedRoute>
+          } />
           <Route path="/*" element={
             <Layout>
               <Routes>
@@ -25,7 +30,11 @@ const App: React.FC = () => {
                 <Route path="/about" element={<About />} />
                 <Route path="/services" element={<Services />} />
                 <Route path="/bootcamp" element={<Bootcamp />} />
-                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/dashboard" element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                } />
                 <Route path="*" element={<Home />} />
               </Routes>
             </Layout>

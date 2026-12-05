@@ -16,6 +16,21 @@ const Login: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Clear history and prevent caching
+  React.useEffect(() => {
+    // Clear any authentication state from history
+    window.history.replaceState(null, '', window.location.href);
+    
+    // Prevent browser from caching this page
+    window.onbeforeunload = () => {
+      window.history.replaceState(null, '', window.location.href);
+    };
+
+    return () => {
+      window.onbeforeunload = null;
+    };
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -25,10 +40,12 @@ const Login: React.FC = () => {
     try {
       if (mode === 'login') {
         await login(email, password);
-        navigate(destination);
+        // Replace history to prevent going back to login page
+        navigate(destination, { replace: true });
       } else if (mode === 'register') {
         await register(name, email, password);
-        navigate(destination);
+        // Replace history to prevent going back to login page
+        navigate(destination, { replace: true });
       } else {
         alert('Instruksi reset password telah dikirim ke email Anda (Demo).');
         setMode('login');
